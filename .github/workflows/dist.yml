@@ -211,26 +211,169 @@ jobs:
           path: dist-out/*
           if-no-files-found: error
 
-  release:
-    name: publish GitHub Release
+  sign:
+    name: sign installers
     needs: [init, build]
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
+    runs-on: windows-latest
     permissions:
-      contents: write
+      actions: read
+      contents: read
+    outputs:
+      signed: ${{ steps.mark.outputs.signed }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Download distribution artifacts
         uses: actions/download-artifact@v8
         with:
           name: IPhreeqcCOM-dist
+          path: dist-out
+
+      - name: Stage unsigned MSI files
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path sign-in | Out-Null
+          Copy-Item dist-out\IPhreeqcCOM-*-win32.msi sign-in\
+          Copy-Item dist-out\IPhreeqcCOM-*-x64.msi sign-in\
+          if (-not (Get-ChildItem sign-in\*.msi)) {
+            throw "No MSI files were staged for signing"
+          }
+
+      - name: Upload unsigned MSI artifact
+        id: upload-unsigned-msi
+        uses: actions/upload-artifact@v7
+        with:
+          name: IPhreeqcCOM-unsigned-msi
+          path: sign-in/*
+          if-no-files-found: error
+
+      - name: Compute SignPath metadata parameters
+        id: sign-params
+        shell: powershell
+        env:
+          VER: ${{ needs.init.outputs.VER }}
+          REL: ${{ needs.init.outputs.REL }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $parts = $env:VER.Split(".")
+          if ($parts.Length -lt 2) {
+            throw "Bad VER: $env:VER"
+          }
+          $productName = "IPhreeqcCOM-$($parts[0]).$($parts[1])"
+          $productVersion = "$env:VER.$env:REL"
+          Write-Output "product-name=$productName"
+          Write-Output "product-version=$productVersion"
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "product_name=$productName`n")
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "product_version=$productVersion`n")
+
+      - name: Submit SignPath signing request
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned-msi.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 20700
+          output-artifact-directory: sign-out
+          parameters: |
+            version: "${{ steps.sign-params.outputs.product_version }}"
+            product-name: "${{ steps.sign-params.outputs.product_name }}"
+
+      - name: Replace distribution MSIs with signed files
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $signed = @(Get-ChildItem sign-out\IPhreeqcCOM-*.msi)
+          if ($signed.Count -ne 2) {
+            throw "Expected 2 signed MSI files, found $($signed.Count)"
+          }
+          Copy-Item sign-out\IPhreeqcCOM-*.msi dist-out\ -Force
+
+      - name: Verify Authenticode signatures
+        shell: powershell
+        env:
+          VER: ${{ needs.init.outputs.VER }}
+          REL: ${{ needs.init.outputs.REL }}
+        run: >
+          powershell -NoProfile -ExecutionPolicy Bypass
+          -File .\scripts\verify-signed-msi.ps1
+          -RequireSigned
+          -Path "dist-out\IPhreeqcCOM-$env:VER-$env:REL-win32.msi,dist-out\IPhreeqcCOM-$env:VER-$env:REL-x64.msi"
+
+      - name: Write SHA256 checksums
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          Get-ChildItem dist-out\IPhreeqcCOM-*.msi, dist-out\IPhreeqcCOM.chm |
+            Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "{0}  {1}" -f $_.Hash.ToLowerInvariant(), (Split-Path $_.Path -Leaf) } |
+            Set-Content -Path dist-out\SHA256SUMS.txt -Encoding ascii
+
+      - name: Mark signed outputs
+        id: mark
+        shell: powershell
+        run: |
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "signed=true`n")
+
+      - name: Upload signed distribution artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: IPhreeqcCOM-dist-signed
+          path: dist-out/*
+          if-no-files-found: error
+
+  release:
+    name: publish GitHub Release
+    needs: [init, build, sign]
+    if: >
+      always() &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      needs.init.result == 'success' &&
+      needs.build.result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download unsigned distribution artifacts
+        if: needs.sign.result == 'skipped'
+        uses: actions/download-artifact@v8
+        with:
+          name: IPhreeqcCOM-dist
+
+      - name: Download signed distribution artifacts
+        if: needs.sign.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: IPhreeqcCOM-dist-signed
+
+      - name: Prepare release notes
+        run: |
+          {
+            cat RELEASE.TXT
+            printf '\n\nCode signing policy\n\n'
+            printf 'Free code signing provided by SignPath.io, certificate by SignPath Foundation.\n'
+            printf 'See https://github.com/phreeqc-dev/iphreeqccom/blob/master/CODE_SIGNING_POLICY.md\n'
+          } > RELEASE_NOTES.TXT
+          echo "NOTES_FILE=RELEASE_NOTES.TXT" >> "$GITHUB_ENV"
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          SIGNED: ${{ needs.sign.result }}
         run: |
-          notes="RELEASE.TXT"
+          notes="${NOTES_FILE:-RELEASE.TXT}"
           assets=(IPhreeqcCOM-*.msi IPhreeqcCOM.chm)
+          if [ "$SIGNED" = "success" ] && [ -f SHA256SUMS.txt ]; then
+            assets+=(SHA256SUMS.txt)
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --clobber
             gh release edit "$TAG" --notes-file "$notes"

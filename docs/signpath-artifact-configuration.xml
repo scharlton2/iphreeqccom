@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for official IPhreeqcCOM Windows installers.
+
+  Upload this file in the SignPath project after approval. The GitHub Actions
+  dist workflow uploads both MSIs as one artifact ZIP, then submits a signing
+  request with parameters:
+    version       e.g. 3.10.0.17816
+    product-name  e.g. IPhreeqcCOM-3.10
+
+  Deep-sign IPhreeqcCOM.dll inside each MSI, then sign the MSI.
+  Do not sign ZedGraph.dll or Microsoft CRT files.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+    <parameter name="product-name" required="true" />
+  </parameters>
+  <zip-file>
+    <msi-file-set author="U.S. Geological Survey">
+      <include path="IPhreeqcCOM-*-win32.msi" />
+      <include path="IPhreeqcCOM-*-x64.msi" />
+      <for-each>
+        <pe-file path="**/IPhreeqcCOM.dll"
+                 product-name="${product-name}"
+                 product-version="${version}"
+                 file-version="${version}"
+                 company-name="U.S. Geological Survey"
+                 original-filename="IPhreeqcCOM.dll">
+          <authenticode-sign />
+        </pe-file>
+        <authenticode-sign />
+      </for-each>
+    </msi-file-set>
+  </zip-file>
+</artifact-configuration>
