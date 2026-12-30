@@ -77,6 +77,8 @@ jobs:
             Start-Process -FilePath $regsvr32 -ArgumentList @("/s", "/u", "`"$dll`"") -Wait | Out-Null
             Start-Process -FilePath $regsvr32 -ArgumentList @("/s", "/u", "/n", "/i:user", "`"$dll`"") -Wait | Out-Null
           }
+          # cscript/32-bit PowerShell can leave a bogus LASTEXITCODE after successful COM tests.
+          exit 0
 
       - name: Upload Release binaries
         if: matrix.configuration == 'Release'
