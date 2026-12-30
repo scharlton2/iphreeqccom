@@ -172,15 +172,9 @@
     <!-- merge modules -->
     <DirectoryRef Id="INSTALLLOCATION">
 <?if $(sys.BUILDARCH)=x64 ?>
-      <Merge Id="CRT" Language="1033" SourceFile="$(var.MergeDir)\Microsoft_VC80_CRT_x86_x64.msm" DiskId="1" />
-      <Merge Id="CRT Policy" Language="1033" SourceFile="$(var.MergeDir)\policy_8_0_Microsoft_VC80_CRT_x86_x64.msm" DiskId="1" />
-      <Merge Id="ATL" Language="1033" SourceFile="$(var.MergeDir)\Microsoft_VC80_ATL_x86_x64.msm" DiskId="1" />
-      <Merge Id="ATL Policy" Language="1033" SourceFile="$(var.MergeDir)\policy_8_0_Microsoft_VC80_ATL_x86_x64.msm" DiskId="1" />
+      <Merge Id="CRT" Language="1033" SourceFile="$(var.MergeDir)\Microsoft_VC145_CRT_x64.msm" DiskId="1" />
 <?else?>
-      <Merge Id="CRT" Language="1033" SourceFile="$(var.MergeDir)\Microsoft_VC80_CRT_x86.msm" DiskId="1" />
-      <Merge Id="CRT Policy" Language="1033" SourceFile="$(var.MergeDir)\policy_8_0_Microsoft_VC80_CRT_x86.msm" DiskId="1" />
-      <Merge Id="ATL" Language="1033" SourceFile="$(var.MergeDir)\Microsoft_VC80_ATL_x86.msm" DiskId="1" />
-      <Merge Id="ATL Policy" Language="1033" SourceFile="$(var.MergeDir)\policy_8_0_Microsoft_VC80_ATL_x86.msm" DiskId="1" />
+      <Merge Id="CRT" Language="1033" SourceFile="$(var.MergeDir)\Microsoft_VC145_CRT_x86.msm" DiskId="1" />
 <?endif?>
     </DirectoryRef>
 
@@ -196,9 +190,6 @@
       <ComponentRef Id="Databases" />
       <ComponentGroupRef Id="Examples" />
       <MergeRef Id="CRT" />
-      <MergeRef Id="CRT Policy" />
-      <MergeRef Id="ATL" />
-      <MergeRef Id="ATL Policy" />
     </Feature>
 
     <!-- gui -->

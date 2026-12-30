@@ -1,0 +1,89 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.configuration }}|${{ matrix.platform }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+        platform: [Win32, x64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build
+        run: >
+          msbuild IPhreeqcCOM.2026.sln
+          /t:IPhreeqcCOM;IPhreeqcCOMPS
+          /p:Configuration=${{ matrix.configuration }}
+          /p:Platform=${{ matrix.platform }}
+          /m /nologo
+
+      - name: Smoke test Release COM DLL
+        if: matrix.configuration == 'Release'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zed = "IPhreeqcCOM\IPhreeqc\phreeqcpp\ZedGraph.dll"
+          if ("${{ matrix.platform }}" -eq "x64") {
+            $outDir = "IPhreeqcCOM\x64\Release"
+            $regsvr32 = "$env:SystemRoot\System32\regsvr32.exe"
+            $cscript = "$env:SystemRoot\System32\cscript.exe"
+            $powershell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+          } else {
+            $outDir = "IPhreeqcCOM\Release"
+            $regsvr32 = "$env:SystemRoot\SysWOW64\regsvr32.exe"
+            $cscript = "$env:SystemRoot\SysWOW64\cscript.exe"
+            $powershell = "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+          }
+
+          Copy-Item $zed (Join-Path $outDir "ZedGraph.dll") -Force
+          $dll = (Resolve-Path (Join-Path $outDir "IPhreeqcCOM.dll")).Path
+          $reg = Start-Process -FilePath $regsvr32 -ArgumentList @("/s", "`"$dll`"") -Wait -PassThru
+          if ($reg.ExitCode -ne 0) {
+            $reg = Start-Process -FilePath $regsvr32 -ArgumentList @("/s", "/n", "/i:user", "`"$dll`"") -Wait -PassThru
+            if ($reg.ExitCode -ne 0) {
+              throw "regsvr32 failed with exit code $($reg.ExitCode)"
+            }
+          }
+
+          Push-Location IPhreeqcCOM\examples
+          try {
+            $version = & $cscript //nologo Version.vbs
+            $version | Write-Output
+            if ([string]::IsNullOrWhiteSpace("$version")) { throw "Version.vbs produced no output" }
+
+            $db = & $cscript //nologo LoadDatabase.vbs
+            $db | Write-Output
+            if ("$db" -notmatch "database ok") { throw "LoadDatabase.vbs did not report success" }
+
+            if (Test-Path .\ex1.out) { Remove-Item .\ex1.out -Force }
+            & $powershell -NoProfile -ExecutionPolicy Bypass -File .\iphreeqc.ps1
+            if (-not (Test-Path .\ex1.out)) { throw "iphreeqc.ps1 did not create ex1.out" }
+            if ((Get-Item .\ex1.out).Length -le 0) { throw "iphreeqc.ps1 created an empty ex1.out" }
+          }
+          finally {
+            Pop-Location
+            Start-Process -FilePath $regsvr32 -ArgumentList @("/s", "/u", "`"$dll`"") -Wait | Out-Null
+            Start-Process -FilePath $regsvr32 -ArgumentList @("/s", "/u", "/n", "/i:user", "`"$dll`"") -Wait | Out-Null
+          }
+
+      - name: Upload Release binaries
+        if: matrix.configuration == 'Release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: IPhreeqcCOM-${{ matrix.platform }}-Release
+          path: |
+            IPhreeqcCOM/${{ matrix.platform == 'x64' && 'x64/Release' || 'Release' }}/IPhreeqcCOM.dll
+            IPhreeqcCOM/${{ matrix.platform == 'x64' && 'x64/Release' || 'Release' }}/IPhreeqcCOM.tlb
+          if-no-files-found: error

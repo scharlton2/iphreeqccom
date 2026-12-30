@@ -1,0 +1,205 @@
+name: dist
+
+on:
+  push:
+    tags:
+      - "v*"
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "DATE: Leave blank to use today's date"
+        required: false
+        default: ""
+      rel:
+        description: "REL: Leave blank to automatically generate (2021-03-09 = 15700)"
+        required: false
+        default: ""
+      ver:
+        description: "VER: Leave blank to use MAJOR.MINOR.(PATCH+1) (from https://github.com/usgs-coupled/phreeqc-version/blob/main/phreeqc-version.txt)"
+        required: false
+        default: ""
+
+jobs:
+  init:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    outputs:
+      VER: ${{ steps.vars.outputs.VER }}
+      REL: ${{ steps.vars.outputs.REL }}
+      DATE: ${{ steps.vars.outputs.DATE }}
+      DATE_FULL: ${{ steps.vars.outputs.DATE_FULL }}
+      DATE_RFC_3339: ${{ steps.vars.outputs.DATE_RFC_3339 }}
+    steps:
+      - name: Setup vars
+        id: vars
+        env:
+          DATE: ${{ inputs.date }}
+          REL: ${{ inputs.rel }}
+          VER: ${{ inputs.ver }}
+        run: |
+          if [ -z "${VER}" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          fi
+
+          if [ -z "${VER}" ]; then
+            echo VER="$(curl -sS https://raw.githubusercontent.com/usgs-coupled/phreeqc-version/main/next_ver.sh | sh)" >> "${GITHUB_OUTPUT}"
+          else
+            echo VER="${VER}" >> "${GITHUB_OUTPUT}"
+          fi
+
+          if [ -z "${REL}" ]; then
+            echo REL="$(curl -sS https://raw.githubusercontent.com/usgs-coupled/phreeqc-version/main/rel.py | python3)" >> "${GITHUB_OUTPUT}"
+          else
+            echo REL="${REL}" >> "${GITHUB_OUTPUT}"
+          fi
+
+          if [ -z "${DATE}" ]; then
+            echo DATE="$(TZ='America/Denver' date '+%x')" >> "${GITHUB_OUTPUT}"
+            echo DATE_RFC_3339="$(TZ='America/Denver' date --rfc-3339=date)" >> "${GITHUB_OUTPUT}"
+            echo DATE_FULL="$(TZ='America/Denver' date)" >> "${GITHUB_OUTPUT}"
+          else
+            echo DATE="${DATE}" >> "${GITHUB_OUTPUT}"
+            echo DATE_RFC_3339="$(TZ='America/Denver' date --rfc-3339=date --date=${DATE})" >> "${GITHUB_OUTPUT}"
+            echo DATE_FULL="$(TZ='America/Denver' date --date=${DATE})" >> "${GITHUB_OUTPUT}"
+          fi
+
+  build:
+    name: build installers
+    needs: init
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Cache HTML Help Workshop
+        id: cache-htmlhelp
+        uses: actions/cache@v6
+        with:
+          path: "C:/Program Files (x86)/HTML Help Workshop"
+          key: ${{ runner.os }}-htmlhelp
+
+      - name: Install HTML Help Workshop
+        if: steps.cache-htmlhelp.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        run: |
+          curl -L -O --max-time 120 http://web.archive.org/web/20160201063255/http://download.microsoft.com/download/0/A/9/0A939EF6-E31C-430F-A3DF-DFAE7960D564/htmlhelp.exe
+          cmd /c start /wait .\htmlhelp.exe /q /c /t:$(Get-Location)\tmp
+          $file = "$(Get-Location)\tmp\htmlhelp.inf"
+          (Get-Content $file) | Foreach-Object { $_ `
+            -replace '^BeginPrompt',                                               ';;BeginPrompt' `
+            -replace '^EndPrompt',                                                 ';;EndPrompt' `
+            -replace '^49000=CustomLDID49000, 1',                                  '49000=CustomLDID49000, 5' `
+            -replace '^"hhupd.exe',                                                ';;hhupd.exe' `
+            -replace '^DefaultInstallDir="C:\\Program Files\\HTML Help Workshop"', 'DefaultInstallDir="%ProgramFiles%\\HTML Help Workshop"'
+          } | Set-Content $file
+          cmd /c start /wait .\tmp\setup.exe
+          Remove-Item -Recurse -Force .\tmp
+          Remove-Item -Recurse -Force .\htmlhelp.exe
+
+      - name: Add HTML Help Workshop to PATH
+        run: Write-Output 'C:\Program Files (x86)\HTML Help Workshop' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build CHM, DLLs, and MSIs
+        shell: powershell
+        env:
+          NAME: IPhreeqcCOM
+          VER: ${{ needs.init.outputs.VER }}
+          REL: ${{ needs.init.outputs.REL }}
+          DATE: ${{ needs.init.outputs.DATE }}
+        run: .\jenkins-dist-build.ps1
+
+      - name: Smoke test Release COM DLLs
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zed = "IPhreeqcCOM\IPhreeqc\phreeqcpp\ZedGraph.dll"
+          $cases = @(
+            @{ OutDir = "IPhreeqcCOM\Release"; Regsvr32 = "$env:SystemRoot\SysWOW64\regsvr32.exe"; Cscript = "$env:SystemRoot\SysWOW64\cscript.exe"; PowerShell = "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" },
+            @{ OutDir = "IPhreeqcCOM\x64\Release"; Regsvr32 = "$env:SystemRoot\System32\regsvr32.exe"; Cscript = "$env:SystemRoot\System32\cscript.exe"; PowerShell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" }
+          )
+
+          foreach ($case in $cases) {
+            Copy-Item $zed (Join-Path $case.OutDir "ZedGraph.dll") -Force
+            $dll = (Resolve-Path (Join-Path $case.OutDir "IPhreeqcCOM.dll")).Path
+            $reg = Start-Process -FilePath $case.Regsvr32 -ArgumentList @("/s", "`"$dll`"") -Wait -PassThru
+            if ($reg.ExitCode -ne 0) {
+              $reg = Start-Process -FilePath $case.Regsvr32 -ArgumentList @("/s", "/n", "/i:user", "`"$dll`"") -Wait -PassThru
+              if ($reg.ExitCode -ne 0) {
+                throw "regsvr32 failed for $dll with exit code $($reg.ExitCode)"
+              }
+            }
+
+            Push-Location IPhreeqcCOM\examples
+            try {
+              $version = & $case.Cscript //nologo Version.vbs
+              $version | Write-Output
+              if ([string]::IsNullOrWhiteSpace("$version")) { throw "Version.vbs produced no output for $dll" }
+
+              $db = & $case.Cscript //nologo LoadDatabase.vbs
+              $db | Write-Output
+              if ("$db" -notmatch "database ok") { throw "LoadDatabase.vbs did not report success for $dll" }
+
+              if (Test-Path .\ex1.out) { Remove-Item .\ex1.out -Force }
+              & $case.PowerShell -NoProfile -ExecutionPolicy Bypass -File .\iphreeqc.ps1
+              if (-not (Test-Path .\ex1.out)) { throw "iphreeqc.ps1 did not create ex1.out for $dll" }
+              if ((Get-Item .\ex1.out).Length -le 0) { throw "iphreeqc.ps1 created an empty ex1.out for $dll" }
+            }
+            finally {
+              Pop-Location
+              Start-Process -FilePath $case.Regsvr32 -ArgumentList @("/s", "/u", "`"$dll`"") -Wait | Out-Null
+              Start-Process -FilePath $case.Regsvr32 -ArgumentList @("/s", "/u", "/n", "/i:user", "`"$dll`"") -Wait | Out-Null
+            }
+          }
+
+      - name: Stage distribution artifacts
+        shell: powershell
+        env:
+          VER: ${{ needs.init.outputs.VER }}
+          REL: ${{ needs.init.outputs.REL }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path dist-out | Out-Null
+          Copy-Item "msi\bin\Release\IPhreeqcCOM-$env:VER-$env:REL-win32.msi" dist-out\
+          Copy-Item "msi\bin\x64\Release\IPhreeqcCOM-$env:VER-$env:REL-x64.msi" dist-out\
+          Copy-Item "help\IPhreeqcCOM.chm" dist-out\
+          Copy-Item "phreeqc3-doc\RELEASE.TXT" dist-out\
+
+      - name: Upload distribution artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: IPhreeqcCOM-dist
+          path: dist-out/*
+          if-no-files-found: error
+
+  release:
+    name: publish GitHub Release
+    needs: [init, build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download distribution artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: IPhreeqcCOM-dist
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes="RELEASE.TXT"
+          assets=(IPhreeqcCOM-*.msi IPhreeqcCOM.chm)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+            gh release edit "$TAG" --notes-file "$notes"
+          else
+            gh release create "$TAG" "${assets[@]}" --title "Version ${{ needs.init.outputs.VER }}-${{ needs.init.outputs.REL }}" --notes-file "$notes"
+          fi

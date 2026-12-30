@@ -38,10 +38,16 @@
   <?define Shortcut="$(var.Name) Reference"?>
   <?define PDFShortcut="Modules Based on the Geochemical Model PHREEQC"?>
   <?define Directory="$(var.Name) $(var.Major).$(var.Minor).$(var.Patch)-$(var.Build)"?>
-<?if $(env.PROCESSOR_ARCHITECTURE)=x86 ?>
-  <?define MergeDir="$(env.CommonProgramFiles)\Merge Modules"?>
-<?else?>
-  <?define MergeDir="$(env.CommonProgramFiles(x86))\Merge Modules"?>
+<?ifndef MergeDir ?>
+  <?ifdef env.MergeDir ?>
+    <?define MergeDir="$(env.MergeDir)"?>
+  <?else?>
+    <?if $(env.PROCESSOR_ARCHITECTURE)=x86 ?>
+      <?define MergeDir="$(env.CommonProgramFiles)\Merge Modules"?>
+    <?else?>
+      <?define MergeDir="$(env.CommonProgramFiles(x86))\Merge Modules"?>
+    <?endif?>
+  <?endif?>
 <?endif?>
   <?define DatabaseDir="..\IPhreeqcCOM\database"?>
 </Include>
