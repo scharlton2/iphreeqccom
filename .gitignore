@@ -6,9 +6,19 @@
 
 # /IPhreeqcCOM/
 /IPhreeqcCOM/Debug
+/IPhreeqcCOM/DebugPS
 /IPhreeqcCOM/Release
 /IPhreeqcCOM/ReleasePS
 /IPhreeqcCOM/x64
+/IPhreeqcCOM/IPhreeqcCOM.h
+/IPhreeqcCOM/IPhreeqcCOM_i.c
+/IPhreeqcCOM/IPhreeqcCOM_p.c
+/IPhreeqcCOM/dlldata.c
+/.vs
+*.user
+*.aps
+*.pdb
+*.ilk
 
 # /IPhreeqcCOM/examples/
 /IPhreeqcCOM/examples/ex2.sel

@@ -1,0 +1,43 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.12.12412.261
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "IPhreeqcCOM", "IPhreeqcCOM\IPhreeqcCOM.vcxproj", "{DA1D9651-B0CE-4FA2-A0E7-82C8E59A4743}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "IPhreeqcCOMPS", "IPhreeqcCOM\IPhreeqcCOMPS.vcxproj", "{1F600519-14A3-4F3D-B12C-F853AD780192}"
+	ProjectSection(ProjectDependencies) = postProject
+		{DA1D9651-B0CE-4FA2-A0E7-82C8E59A4743} = {DA1D9651-B0CE-4FA2-A0E7-82C8E59A4743}
+	EndProjectSection
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Win32 = Debug|Win32
+		Debug|x64 = Debug|x64
+		Release|Win32 = Release|Win32
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{DA1D9651-B0CE-4FA2-A0E7-82C8E59A4743}.Debug|Win32.ActiveCfg = Debug|Win32
+		{DA1D9651-B0CE-4FA2-A0E7-82C8E59A4743}.Debug|Win32.Build.0 = Debug|Win32
+		{DA1D9651-B0CE-4FA2-A0E7-82C8E59A4743}.Debug|x64.ActiveCfg = Debug|x64
+		{DA1D9651-B0CE-4FA2-A0E7-82C8E59A4743}.Debug|x64.Build.0 = Debug|x64
+		{DA1D9651-B0CE-4FA2-A0E7-82C8E59A4743}.Release|Win32.ActiveCfg = Release|Win32
+		{DA1D9651-B0CE-4FA2-A0E7-82C8E59A4743}.Release|Win32.Build.0 = Release|Win32
+		{DA1D9651-B0CE-4FA2-A0E7-82C8E59A4743}.Release|x64.ActiveCfg = Release|x64
+		{DA1D9651-B0CE-4FA2-A0E7-82C8E59A4743}.Release|x64.Build.0 = Release|x64
+		{1F600519-14A3-4F3D-B12C-F853AD780192}.Debug|Win32.ActiveCfg = Debug|Win32
+		{1F600519-14A3-4F3D-B12C-F853AD780192}.Debug|Win32.Build.0 = Debug|Win32
+		{1F600519-14A3-4F3D-B12C-F853AD780192}.Debug|x64.ActiveCfg = Debug|x64
+		{1F600519-14A3-4F3D-B12C-F853AD780192}.Debug|x64.Build.0 = Debug|x64
+		{1F600519-14A3-4F3D-B12C-F853AD780192}.Release|Win32.ActiveCfg = Release|Win32
+		{1F600519-14A3-4F3D-B12C-F853AD780192}.Release|Win32.Build.0 = Release|Win32
+		{1F600519-14A3-4F3D-B12C-F853AD780192}.Release|x64.ActiveCfg = Release|x64
+		{1F600519-14A3-4F3D-B12C-F853AD780192}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {A7C4E2B1-9D58-4F31-8E6A-2C9B0F174D55}
+	EndGlobalSection
+EndGlobal
