@@ -54,3 +54,12 @@ Get-AuthenticodeSignature .\IPhreeqcCOM-<version>-<revision>-x64.msi
 
 The signer should be SignPath Foundation, and the signature status should be
 `Valid`.
+
+Tagged GitHub Release MSIs and `IPhreeqcCOM.chm` also have GitHub
+build-provenance attestations. Those records show that the downloaded file was
+produced by this repository's GitHub Actions distribution workflow. They do not
+replace Authenticode. Verify a downloaded file with the GitHub CLI:
+
+```bash
+gh attestation verify IPhreeqcCOM-<version>-<revision>-x64.msi -R phreeqc-dev/iphreeqccom
+```

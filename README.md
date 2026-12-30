@@ -23,6 +23,13 @@ Each release provides:
 - `IPhreeqcCOM-<version>-<revision>-x64.msi`
 - `IPhreeqcCOM.chm`
 
+Tagged GitHub Release MSIs and `IPhreeqcCOM.chm` include GitHub
+build-provenance attestations. After download, verify a file with:
+
+```bash
+gh attestation verify IPhreeqcCOM-<version>-<revision>-x64.msi -R phreeqc-dev/iphreeqccom
+```
+
 On 64-bit Windows, install both the 32-bit and 64-bit packages so 32-bit and
 64-bit COM clients can both load IPhreeqcCOM.
 

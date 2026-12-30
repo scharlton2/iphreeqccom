@@ -67,6 +67,8 @@ When `SIGNPATH_ORGANIZATION_ID` is set, a tagged `v*` release:
 2. Uploads those MSIs as a GitHub Actions artifact.
 3. Submits a SignPath signing request and waits for approval.
 4. Verifies Authenticode signatures on the MSIs and nested `IPhreeqcCOM.dll`.
-5. Publishes only the signed installers.
+5. Writes SHA-256 checksums for the signed MSIs and `IPhreeqcCOM.chm`.
+6. Generates GitHub build-provenance attestations for those published files.
+7. Publishes only the signed installers.
 
 Approve the signing request in the SignPath UI while the workflow is waiting.

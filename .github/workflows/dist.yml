@@ -340,6 +340,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Download unsigned distribution artifacts
         if: needs.sign.result == 'skipped'
@@ -353,6 +355,13 @@ jobs:
         with:
           name: IPhreeqcCOM-dist-signed
 
+      - name: Attest release artifacts
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            IPhreeqcCOM-*.msi
+            IPhreeqcCOM.chm
+
       - name: Prepare release notes
         run: |
           {
@@ -360,6 +369,10 @@ jobs:
             printf '\n\nCode signing policy\n\n'
             printf 'Free code signing provided by SignPath.io, certificate by SignPath Foundation.\n'
             printf 'See https://github.com/phreeqc-dev/iphreeqccom/blob/master/CODE_SIGNING_POLICY.md\n'
+            printf '\nBuild provenance\n\n'
+            printf 'Tagged release MSIs and IPhreeqcCOM.chm have GitHub build-provenance attestations.\n'
+            printf 'Verify a downloaded file with:\n\n'
+            printf '    gh attestation verify <file> -R phreeqc-dev/iphreeqccom\n'
           } > RELEASE_NOTES.TXT
           echo "NOTES_FILE=RELEASE_NOTES.TXT" >> "$GITHUB_ENV"
 
