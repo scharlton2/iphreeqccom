@@ -24,7 +24,7 @@ jobs:
       - name: Build
         run: >
           msbuild IPhreeqcCOM.2026.sln
-          /t:IPhreeqcCOM;IPhreeqcCOMPS
+          "/t:IPhreeqcCOM;IPhreeqcCOMPS"
           /p:Configuration=${{ matrix.configuration }}
           /p:Platform=${{ matrix.platform }}
           /m /nologo
