@@ -343,6 +343,9 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Download unsigned distribution artifacts
         if: needs.sign.result == 'skipped'
         uses: actions/download-artifact@v8
@@ -372,13 +375,14 @@ jobs:
             printf '\nBuild provenance\n\n'
             printf 'Tagged release MSIs and IPhreeqcCOM.chm have GitHub build-provenance attestations.\n'
             printf 'Verify a downloaded file with:\n\n'
-            printf '    gh attestation verify <file> -R phreeqc-dev/iphreeqccom\n'
+            printf '    gh attestation verify <file> -R %s\n' "$GITHUB_REPOSITORY"
           } > RELEASE_NOTES.TXT
           echo "NOTES_FILE=RELEASE_NOTES.TXT" >> "$GITHUB_ENV"
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           SIGNED: ${{ needs.sign.result }}
         run: |
