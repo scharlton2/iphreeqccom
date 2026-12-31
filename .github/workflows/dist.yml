@@ -369,7 +369,13 @@ jobs:
         run: |
           {
             # Keep only the most recent version (everything before the second "Version" header).
-            awk '/^Version / && ++versions == 2 { exit } { print }' RELEASE.TXT
+            # Wrap the body in a code block so GitHub keeps the release notes formatting.
+            awk '
+              /^Version / && ++versions == 2 { exit }
+              { print }
+              versions == 1 && !opened { print ""; print "```"; opened = 1 }
+              END { print "```" }
+            ' RELEASE.TXT
             printf '\n\nCode signing policy\n\n'
             printf 'Free code signing provided by SignPath.io, certificate by SignPath Foundation.\n'
             printf 'See https://github.com/phreeqc-dev/iphreeqccom/blob/master/CODE_SIGNING_POLICY.md\n'
