@@ -24,10 +24,35 @@ jobs:
       - name: Build
         run: >
           msbuild IPhreeqcCOM.2026.sln
-          "/t:IPhreeqcCOM;IPhreeqcCOMPS"
+          "/t:IPhreeqcCOM;IPhreeqcCOMPS;IPhreeqcCOM_Tests"
           /p:Configuration=${{ matrix.configuration }}
           /p:Platform=${{ matrix.platform }}
           /m /nologo
+
+      - name: Run COM.cpp unit tests
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ([string]::IsNullOrWhiteSpace($vs)) { throw "Visual Studio installation was not found" }
+          $vstest = Join-Path $vs "Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe"
+          if (-not (Test-Path $vstest)) { throw "vstest.console.exe was not found at $vstest" }
+
+          if ("${{ matrix.platform }}" -eq "x64") {
+            $dllOut = "IPhreeqcCOM\x64\${{ matrix.configuration }}"
+            $testDll = "IPhreeqcCOM.Tests\x64\${{ matrix.configuration }}\IPhreeqcCOM.Tests.dll"
+            $platform = "x64"
+          } else {
+            $dllOut = "IPhreeqcCOM\${{ matrix.configuration }}"
+            $testDll = "IPhreeqcCOM.Tests\Win32\${{ matrix.configuration }}\IPhreeqcCOM.Tests.dll"
+            $platform = "x86"
+          }
+
+          Copy-Item "IPhreeqcCOM\IPhreeqc\phreeqcpp\ZedGraph.dll" (Join-Path $dllOut "ZedGraph.dll") -Force
+          if (-not (Test-Path $testDll)) { throw "Test assembly was not found at $testDll" }
+          & $vstest $testDll /Platform:$platform /Logger:trx
+          if ($LASTEXITCODE -ne 0) { throw "COM.cpp unit tests failed with exit code $LASTEXITCODE" }
 
       - name: Smoke test Release COM DLL
         if: matrix.configuration == 'Release'

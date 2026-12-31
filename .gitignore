@@ -35,3 +35,10 @@
 /msi/obj
 
 # /msi/examples/
+
+# /IPhreeqcCOM.Tests/
+/IPhreeqcCOM.Tests/Win32
+/IPhreeqcCOM.Tests/x64
+/IPhreeqcCOM.Tests/Debug
+/IPhreeqcCOM.Tests/Release
+TestResults/
